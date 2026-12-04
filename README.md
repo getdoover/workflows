@@ -34,6 +34,17 @@ A monorepo keeping each app in its own directory adds one copy per app, with a
 `paths:` filter and `with: {app: <dir>}`, so changing one app rebuilds only that
 app. See `examples/monorepo-per-app.yml`.
 
+To keep an app out of CI while something outside the repo blocks it (for
+example a private dependency the runner cannot fetch), pass its directory in
+`exclude`, space-separated as `discover` reports it. Its apps are skipped
+entirely, so the rest of the repo keeps publishing; that app is then published
+by hand until it is fixed.
+
+```yaml
+    with:
+      exclude: summary_report
+```
+
 `on:` and `permissions:` have to be in the caller — a reusable workflow cannot
 supply them. They are therefore the only part a `v1` bump cannot reach, which is
 why they are deliberately broad: every decision about what to *do* on a given ref

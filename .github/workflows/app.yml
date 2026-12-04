@@ -11,6 +11,15 @@ on:
         type: string
         required: false
         default: "."
+      exclude:
+        description: >
+          App directories to leave out, space-separated, as `discover` reports
+          them (relative to `app`). Their apps are not checked, tested or
+          published, so they no longer hold back the rest of the repo; publish
+          them by hand until whatever keeps them out of CI is fixed.
+        type: string
+        required: false
+        default: ""
       staging:
         description: >
           Also publish and release to the staging control plane, against the
@@ -84,8 +93,18 @@ jobs:
           python-version: ${{ inputs.python-version }}
       - id: find
         shell: bash
+        env:
+          EXCLUDE: ${{ inputs.exclude }}
         run: |
           apps="$(doover app discover '${{ inputs.app }}' --json)"
+          if [ -n "$EXCLUDE" ]; then
+            echo "$apps" | jq -r --arg ex "$EXCLUDE" \
+              '($ex | split(" ") | map(select(. != ""))) as $x
+               | .[] | select(.dir as $d | $x | index($d)) | "excluded: \(.name)  dir=\(.dir)"'
+            apps="$(echo "$apps" | jq -c --arg ex "$EXCLUDE" \
+              '($ex | split(" ") | map(select(. != ""))) as $x
+               | [.[] | select(.dir as $d | $x | index($d) | not)]')"
+          fi
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
           # Only apps that actually build an image reach the push/release jobs.
           # `builds_image` comes from the presence of a Dockerfile and cannot be
